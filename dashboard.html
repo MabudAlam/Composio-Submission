@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API Endpoint Validation Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #020617;
+      --card-bg: #0b1120;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --subtle-text: #94a3b8;
+      --accent: #22c55e;
+      --valid: #22c55e;
+      --invalid: #f97316;
+      --error: #f87171;
+      --muted: #475569;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 1rem;
+      align-items: flex-start;
+      margin-bottom: 1.5rem;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      color: var(--accent);
+    }
+
+    header .timestamp {
+      color: var(--subtle-text);
+      font-size: 0.95rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      align-items: flex-end;
+    }
+
+    .file-upload {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.45rem 1.25rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--accent);
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .file-upload:hover {
+      border-color: var(--accent);
+      color: #86efac;
+    }
+
+    .file-upload input {
+      display: none;
+    }
+
+    .hint {
+      color: var(--subtle-text);
+      font-size: 0.8rem;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem;
+    }
+
+    .card span {
+      display: block;
+      color: var(--subtle-text);
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+    }
+
+    .card strong {
+      display: block;
+      font-size: 2rem;
+      margin-top: 0.35rem;
+      color: var(--accent);
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+
+    .filters input,
+    .filters select {
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      min-width: 220px;
+      background: transparent;
+      color: var(--text);
+      caret-color: var(--accent);
+   }
+
+    .filters input::placeholder {
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card-bg);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    thead {
+      background: #111827;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: left;
+   }
+
+    th,
+    td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      text-transform: capitalize;
+      font-weight: 600;
+    }
+
+    .badge.valid {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--valid);
+    }
+
+    .badge.invalid_endpoint {
+      background: rgba(249, 115, 22, 0.1);
+      color: var(--invalid);
+    }
+
+    .badge.error,
+    .badge.insufficient_scopes {
+      background: rgba(248, 113, 113, 0.1);
+      color: var(--error);
+    }
+
+    .path {
+      font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+      font-size: 0.85rem;
+      color: var(--subtle-text);
+    }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    details pre {
+      background: #020617;
+      color: var(--text);
+      padding: 0.65rem;
+      border-radius: 8px;
+      max-height: 200px;
+      overflow: auto;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: var(--subtle-text);
+    }
+
+    .error-banner {
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--error);
+      border: 1px solid var(--error);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 1.25rem;
+      }
+
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .actions {
+        width: 100%;
+        align-items: flex-start;
+      }
+
+      table,
+      thead,
+      tbody,
+      th,
+      td,
+      tr {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tbody tr {
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 1rem;
+      }
+
+      td {
+        border: none;
+        padding: 0.35rem 0;
+      }
+
+      td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        display: block;
+        color: var(--subtle-text);
+        margin-bottom: 0.15rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div>
+        <h1>API Endpoint Validation Dashboard</h1>
+        <p class="timestamp">Last updated: <span id="timestamp">Loading…</span></p>
+      </div>
+      <div class="actions">
+        <label class="file-upload">
+          <input type="file" id="fileInput" accept="application/json" />
+          Load report.json
+        </label>
+        <small class="hint">Works offline — pick any report file.</small>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <section class="cards" id="summaryCards"></section>
+
+    <section>
+      <div class="filters">
+        <input type="search" id="searchInput" placeholder="Search by tool, path or summary" aria-label="Search endpoints" />
+        <select id="statusFilter" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="valid">Valid</option>
+          <option value="invalid_endpoint">Invalid endpoint</option>
+          <option value="insufficient_scopes">Insufficient scopes</option>
+          <option value="error">Error</option>
+        </select>
+        <select id="methodFilter" aria-label="Filter by HTTP method">
+          <option value="all">All methods</option>
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="PATCH">PATCH</option>
+          <option value="DELETE">DELETE</option>
+        </select>
+      </div>
+
+      <table aria-live="polite">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Tool</th>
+            <th>Route</th>
+            <th>Status</th>
+            <th>HTTP</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script type="application/json" id="embedded-report">
+{
+  "timestamp": "2026-03-29T08:07:36.086Z",
+  "total_endpoints": 16,
+  "results": [
+    {
+      "tool_slug": "GMAIL_LIST_MESSAGES",
+      "method": "GET",
+      "path": "/gmail/v1/users/me/messages",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /gmail/v1/users/me/messages returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "messages": [
+          {
+            "id": "19d38a0c923208cc",
+            "threadId": "19d38a0c923208cc"
+          },
+          {
+            "id": "19d[REDACTED_PHONE]d4",
+            "threadId": "19d388100d1faf70"
+          },
+          {
+            "id": "19d388100d1faf70",
+            "threadId": "19d388100d1faf70"
+          },
+          {
+            "id": "19d[REDACTED_PHONE]",
+            "threadId": "19d[REDACTED_PHONE]"
+          },
+          {
+            "id": "19d387777b2c45ef",
+            "threadId": "19d387777b2c45ef"
+          }
+        ],
+        "nextPageToken": "[REDACTED_PHONE]97662",
+        "resultSizeEstimate": 201
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_GET_MESSAGE",
+      "method": "GET",
+      "path": "/gmail/v1/users/me/messages/{messageId}",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /gmail/v1/users/me/messages/{messageId} returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "id": "19d38a0c923208cc",
+        "threadId": "19d38a0c923208cc",
+        "labelIds": [
+          "DRAFT"
+        ],
+        "snippet": "Draft generated by the endpoint tester agent at 2026-03-29T08:05:53.290Z.",
+        "payload": {
+          "partId": "",
+          "mimeType": "text/plain",
+          "filename": "",
+          "headers": [
+            {
+              "name": "Received",
+              "value": "from [REDACTED_PHONE] named unknown by gmailapi.google.com with HTTPREST; Sun, 29 Mar 2026 01:05:54 -0700"
+            },
+            {
+              "name": "To",
+              "value": "[REDACTED_EMAIL]"
+            },
+            {
+              "name": "Subject",
+              "value": "[Endpoint Tester] run-[REDACTED_PHONE] mailbox fixture draft"
+            },
+            {
+              "name": "From",
+              "value": "Pavel <[REDACTED_EMAIL]>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "text/plain; charset=\"utf-8\""
+            },
+            {
+              "name": "Content-Transfer-Encoding",
+              "value": "7bit"
+            },
+            {
+              "name": "MIME-Version",
+              "value": "1.0"
+            },
+            {
+              "name": "Date",
+              "value": "Sun, 29 Mar 2026 01:05:54 -0700"
+            },
+            {
+              "name": "Message-Id",
+              "value": "<CANUmu-2MTwHxVxLYivJAovDPgT=[REDACTED_EMAIL]>"
+            }
+          ],
+          "body": {
+            "size": 74,
+            "data": "RHJhZnQgZ2VuZXJhdGVkIGJ5IHRoZSBlbmRwb2ludCB0ZXN0ZXIgYWdlbnQgYXQgMjAyNi0wMy0yOVQwODowNTo1My4yOTBaLgo="
+          }
+        },
+        "sizeEstimate": 549,
+        "historyId": "1764549",
+        "internalDate": "[REDACTED_PHONE]"
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_SEND_MESSAGE",
+      "method": "POST",
+      "path": "/gmail/v1/users/me/messages/send",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "POST /gmail/v1/users/me/messages/send returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "id": "19d38a24fb455ede",
+        "threadId": "19d38a24fb455ede",
+        "labelIds": [
+          "SENT"
+        ]
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.send"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_LIST_LABELS",
+      "method": "GET",
+      "path": "/gmail/v1/users/me/labels",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /gmail/v1/users/me/labels returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "labels": [
+          {
+            "id": "CHAT",
+            "name": "CHAT",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "SENT",
+            "name": "SENT",
+            "type": "system"
+          },
+          {
+            "id": "INBOX",
+            "name": "INBOX",
+            "type": "system"
+          },
+          {
+            "id": "IMPORTANT",
+            "name": "IMPORTANT",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "TRASH",
+            "name": "TRASH",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "DRAFT",
+            "name": "DRAFT",
+            "type": "system"
+          },
+          {
+            "id": "SPAM",
+            "name": "SPAM",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "CATEGORY_FORUMS",
+            "name": "CATEGORY_FORUMS",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "CATEGORY_UPDATES",
+            "name": "CATEGORY_UPDATES",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "CATEGORY_PERSONAL",
+            "name": "CATEGORY_PERSONAL",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "CATEGORY_PROMOTIONS",
+            "name": "CATEGORY_PROMOTIONS",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "CATEGORY_SOCIAL",
+            "name": "CATEGORY_SOCIAL",
+            "messageListVisibility": "hide",
+            "labelListVisibility": "labelHide",
+            "type": "system"
+          },
+          {
+            "id": "YELLOW_STAR",
+            "name": "YELLOW_STAR",
+            "type": "system"
+          },
+          {
+            "id": "STARRED",
+            "name": "STARRED",
+            "type": "system"
+          },
+          {
+            "id": "UNREAD",
+            "name": "UNREAD",
+            "type": "system"
+          }
+        ]
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.labels"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_GET_PROFILE",
+      "method": "GET",
+      "path": "/gmail/v1/users/me/profile",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /gmail/v1/users/me/profile returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "emailAddress": "[REDACTED_EMAIL]",
+        "messagesTotal": 6457,
+        "threadsTotal": 6222,
+        "historyId": "1764593"
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_CREATE_DRAFT",
+      "method": "POST",
+      "path": "/gmail/v1/users/me/drafts",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "POST /gmail/v1/users/me/drafts returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "id": "r-[REDACTED_PHONE]5109",
+        "message": {
+          "id": "19d38a24fec39be4",
+          "threadId": "19d38a24fec39be4",
+          "labelIds": [
+            "DRAFT"
+          ]
+        }
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.compose"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_LIST_THREADS",
+      "method": "GET",
+      "path": "/gmail/v1/users/me/threads",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /gmail/v1/users/me/threads returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "threads": [
+          {
+            "id": "19d38a0c923208cc",
+            "snippet": "Draft generated by the endpoint tester agent at 2026-03-29T08:05:53.290Z.",
+            "historyId": "1764549"
+          },
+          {
+            "id": "19d388100d1faf70",
+            "snippet": "Address not found Your message wasn&#39;t delivered to [REDACTED_EMAIL] because the domain example.com couldn&#39;t be found. Check for typos or unnecessary spaces and try again. LEARN MORE This",
+            "historyId": "1764427"
+          },
+          {
+            "id": "19d[REDACTED_PHONE]",
+            "snippet": "Synthetic email generated for endpoint validation.",
+            "historyId": "1764361"
+          },
+          {
+            "id": "19d387777b2c45ef",
+            "snippet": "Synthetic email generated for endpoint validation.",
+            "historyId": "1764214"
+          },
+          {
+            "id": "19d[REDACTED_PHONE]",
+            "snippet": "Synthetic email generated for endpoint validation.",
+            "historyId": "1764375"
+          }
+        ],
+        "nextPageToken": "[REDACTED_PHONE]66715",
+        "resultSizeEstimate": 201
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_TRASH_MESSAGE",
+      "method": "POST",
+      "path": "/gmail/v1/users/me/messages/{messageId}/trash",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "POST /gmail/v1/users/me/messages/{messageId}/trash returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "id": "19d38a0c923208cc",
+        "threadId": "19d38a0c923208cc",
+        "labelIds": [
+          "DRAFT",
+          "TRASH"
+        ]
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.modify"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_LIST_FOLDERS",
+      "method": "GET",
+      "path": "/gmail/v1/users/me/folders",
+      "status": "invalid_endpoint",
+      "http_status_code": 404,
+      "response_summary": "GET /gmail/v1/users/me/folders returned HTTP 404 — path or method is not implemented by the API.",
+      "response_body": "API returned HTML error page",
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GMAIL_ARCHIVE_MESSAGE",
+      "method": "POST",
+      "path": "/gmail/v1/users/me/messages/{messageId}/archive",
+      "status": "invalid_endpoint",
+      "http_status_code": 404,
+      "response_summary": "POST /gmail/v1/users/me/messages/{messageId}/archive returned HTTP 404 — path or method is not implemented by the API.",
+      "response_body": "API returned HTML error page",
+      "required_scopes": [
+        "https://www.googleapis.com/auth/gmail.modify"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GOOGLECALENDAR_LIST_EVENTS",
+      "method": "GET",
+      "path": "/calendar/v3/calendars/primary/events",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /calendar/v3/calendars/primary/events returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "kind": "calendar#events",
+        "etag": "\"p327uffsvqf2960o\"",
+        "summary": "[REDACTED_EMAIL]",
+        "description": "",
+        "updated": "2026-03-29T08:05:52.383Z",
+        "timeZone": "Asia/Kolkata",
+        "accessRole": "owner",
+        "defaultReminders": [
+          {
+            "method": "popup",
+            "minutes": 30
+          }
+        ],
+        "nextPageToken": "CkAKMAouCgwI-MSEuwYQwKzv0QMSHgocChpmdDV1MWF0dm1rN3JqNWRlMzFtMDU0NmxpbxoMCMa7o84GEODHuM4BwD4B",
+        "items": []
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GOOGLECALENDAR_CREATE_EVENT",
+      "method": "POST",
+      "path": "/calendar/v3/calendars/primary/events",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "POST /calendar/v3/calendars/primary/events returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "kind": "calendar#event",
+        "etag": "\"[REDACTED_PHONE]4\"",
+        "id": "kkdqrpdf345ipqcqm391mkkd14",
+        "status": "confirmed",
+        "htmlLink": "https://www.google.com/calendar/event?eid=a2tkcXJwZGYzNDVpcHFjcW0zOTFta2tkMTQgcGF2ZWxhbGFtMjAwMkBt",
+        "created": "2026-03-29T08:07:34.000Z",
+        "updated": "2026-03-29T08:07:34.502Z",
+        "summary": "sample-summary",
+        "creator": {
+          "email": "[REDACTED_EMAIL]",
+          "self": true
+        },
+        "organizer": {
+          "email": "[REDACTED_EMAIL]",
+          "self": true
+        },
+        "start": {
+          "dateTime": "2026-03-29T14:37:33+05:30",
+          "timeZone": "UTC"
+        },
+        "end": {
+          "dateTime": "2026-03-29T15:37:33+05:30",
+          "timeZone": "UTC"
+        },
+        "iCalUID": "[REDACTED_EMAIL]",
+        "sequence": 0,
+        "reminders": {
+          "useDefault": true
+        },
+        "eventType": "default"
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GOOGLECALENDAR_GET_EVENT",
+      "method": "GET",
+      "path": "/calendar/v3/calendars/primary/events/{eventId}",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /calendar/v3/calendars/primary/events/{eventId} returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "kind": "calendar#event",
+        "etag": "\"[REDACTED_PHONE]4\"",
+        "id": "kkdqrpdf345ipqcqm391mkkd14",
+        "status": "cancelled",
+        "htmlLink": "https://www.google.com/calendar/event?eid=a2tkcXJwZGYzNDVpcHFjcW0zOTFta2tkMTQgcGF2ZWxhbGFtMjAwMkBt",
+        "created": "2026-03-29T08:07:34.000Z",
+        "updated": "2026-03-29T08:07:35.786Z",
+        "summary": "sample-summary",
+        "creator": {
+          "email": "[REDACTED_EMAIL]",
+          "self": true
+        },
+        "organizer": {
+          "email": "[REDACTED_EMAIL]",
+          "self": true
+        },
+        "start": {
+          "dateTime": "2026-03-29T14:37:33+05:30",
+          "timeZone": "UTC"
+        },
+        "end": {
+          "dateTime": "2026-03-29T15:37:33+05:30",
+          "timeZone": "UTC"
+        },
+        "iCalUID": "[REDACTED_EMAIL]",
+        "sequence": 1,
+        "reminders": {
+          "useDefault": true
+        },
+        "eventType": "default"
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GOOGLECALENDAR_LIST_CALENDARS",
+      "method": "GET",
+      "path": "/calendar/v3/users/me/calendarList",
+      "status": "valid",
+      "http_status_code": 200,
+      "response_summary": "GET /calendar/v3/users/me/calendarList returned HTTP 200 — endpoint responded successfully.",
+      "response_body": {
+        "kind": "calendar#calendarList",
+        "etag": "\"p327uffsvqf2960o\"",
+        "nextPageToken": "EiEKCwjw37qrBhDAjJJFEhJnOjAwMDAwMDljNmM1OWQwNjIaHxIJBwZOJToEpVUAqsmIjAQOEgwI4LqjzgYQmM2GtwE=",
+        "items": [
+          {
+            "kind": "calendar#calendarListEntry",
+            "etag": "\"[REDACTED_PHONE]0\"",
+            "id": "[REDACTED_EMAIL]",
+            "summary": "II SEM C-SEC PCD  19CSE23 /19CSL28",
+            "timeZone": "UTC",
+            "colorId": "3",
+            "backgroundColor": "#c26401",
+            "foregroundColor": "#ffffff",
+            "selected": true,
+            "accessRole": "reader",
+            "defaultReminders": [],
+            "conferenceProperties": {
+              "allowedConferenceSolutionTypes": [
+                "hangoutsMeet"
+              ]
+            }
+          },
+          {
+            "kind": "calendar#calendarListEntry",
+            "etag": "\"[REDACTED_PHONE]0\"",
+            "id": "[REDACTED_EMAIL]",
+            "summary": "Placekit Feb Batch",
+            "timeZone": "UTC",
+            "colorId": "16",
+            "backgroundColor": "#1967d2",
+            "foregroundColor": "#ffffff",
+            "selected": true,
+            "accessRole": "reader",
+            "defaultReminders": [],
+            "conferenceProperties": {
+              "allowedConferenceSolutionTypes": [
+                "hangoutsMeet"
+              ]
+            }
+          },
+          {
+            "kind": "calendar#calendarListEntry",
+            "etag": "\"[REDACTED_PHONE]0\"",
+            "id": "[REDACTED_EMAIL]",
+            "summary": "I YEAR BE C",
+            "timeZone": "UTC",
+            "colorId": "3",
+            "backgroundColor": "#c26401",
+            "foregroundColor": "#ffffff",
+            "selected": true,
+            "accessRole": "reader",
+            "defaultReminders": [],
+            "conferenceProperties": {
+              "allowedConferenceSolutionTypes": [
+                "hangoutsMeet"
+              ]
+            }
+          },
+          {
+            "kind": "calendar#calendarListEntry",
+            "etag": "\"[REDACTED_PHONE]0\"",
+            "id": "[REDACTED_EMAIL]",
+            "summary": "3-D D",
+            "timeZone": "UTC",
+            "colorId": "8",
+            "backgroundColor": "#137333",
+            "foregroundColor": "#ffffff",
+            "selected": true,
+            "accessRole": "reader",
+            "defaultReminders": [],
+            "conferenceProperties": {
+              "allowedConferenceSolutionTypes": [
+                "hangoutsMeet"
+              ]
+            }
+          },
+          {
+            "kind": "calendar#calendarListEntry",
+            "etag": "\"[REDACTED_PHONE]0\"",
+            "id": "[REDACTED_EMAIL]",
+            "summary": "Basic Electronics C",
+            "timeZone": "UTC",
+            "colorId": "16",
+            "backgroundColor": "#1967d2",
+            "foregroundColor": "#ffffff",
+            "selected": true,
+            "accessRole": "reader",
+            "defaultReminders": [],
+            "conferenceProperties": {
+              "allowedConferenceSolutionTypes": [
+                "hangoutsMeet"
+              ]
+            }
+          }
+        ]
+      },
+      "required_scopes": [
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GOOGLECALENDAR_DELETE_EVENT",
+      "method": "DELETE",
+      "path": "/calendar/v3/calendars/primary/events/{eventId}",
+      "status": "valid",
+      "http_status_code": 204,
+      "response_summary": "DELETE /calendar/v3/calendars/primary/events/{eventId} returned HTTP 204 — endpoint responded successfully.",
+      "response_body": "",
+      "required_scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    },
+    {
+      "tool_slug": "GOOGLECALENDAR_LIST_REMINDERS",
+      "method": "GET",
+      "path": "/calendar/v3/calendars/primary/reminders",
+      "status": "invalid_endpoint",
+      "http_status_code": 404,
+      "response_summary": "GET /calendar/v3/calendars/primary/reminders returned HTTP 404 — path or method is not implemented by the API.",
+      "response_body": "API returned HTML error page",
+      "required_scopes": [
+        "https://www.googleapis.com/auth/calendar.readonly"
+      ],
+      "available_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events"
+      ]
+    }
+  ],
+  "summary": {
+    "valid": 13,
+    "invalid_endpoint": 3,
+    "insufficient_scopes": 0,
+    "error": 0
+  }
+}
+
+  </script>
+  <script>
+    const state = {
+      report: null,
+      filtered: [],
+    };
+
+    const dom = {
+      timestamp: document.getElementById('timestamp'),
+      summaryCards: document.getElementById('summaryCards'),
+      searchInput: document.getElementById('searchInput'),
+      statusFilter: document.getElementById('statusFilter'),
+      methodFilter: document.getElementById('methodFilter'),
+      resultsBody: document.getElementById('resultsBody'),
+      errorBanner: document.getElementById('errorBanner'),
+      fileInput: document.getElementById('fileInput'),
+    };
+
+    function loadEmbeddedReport() {
+      const script = document.getElementById('embedded-report');
+      if (!script) {
+        toggleError('Embedded report data not found.');
+        return;
+      }
+      try {
+        state.report = JSON.parse(script.textContent.trim());
+        renderReport();
+      } catch (error) {
+        toggleError('Embedded report data is invalid JSON.');
+        console.error(error);
+      }
+    }
+
+    function renderReport() {
+      if (!state.report) return;
+      toggleError();
+      const { timestamp, total_endpoints, summary = {} } = state.report;
+      const formattedDate = timestamp ? new Date(timestamp).toLocaleString() : 'Unknown';
+      dom.timestamp.textContent = formattedDate;
+
+      const successRate = total_endpoints
+        ? Math.round(((summary.valid || 0) / total_endpoints) * 100)
+        : 0;
+
+      const cards = [
+        { label: 'Total endpoints', value: total_endpoints || 0 },
+        { label: 'Valid', value: summary.valid || 0 },
+        { label: 'Invalid endpoint', value: summary.invalid_endpoint || 0 },
+        { label: 'Insufficient scopes', value: summary.insufficient_scopes || 0 },
+        { label: 'Errors', value: summary.error || 0 },
+        { label: 'Success rate', value: `${successRate}%` },
+      ];
+
+      dom.summaryCards.innerHTML = cards
+        .map(
+          (card) => `
+        <article class="card">
+          <span>${card.label}</span>
+          <strong>${card.value}</strong>
+        </article>`
+        )
+        .join('');
+
+      applyFilters();
+    }
+
+    function applyFilters() {
+      if (!state.report) return;
+      const searchTerm = dom.searchInput.value.trim().toLowerCase();
+      const status = dom.statusFilter.value;
+      const method = dom.methodFilter.value;
+
+      const filtered = (state.report.results || []).filter((item) => {
+        const haystack = [
+          item.tool_slug,
+          item.method,
+          item.path,
+          item.response_summary,
+        ]
+          .join(' ')
+          .toLowerCase();
+
+        const matchesSearch = searchTerm ? haystack.includes(searchTerm) : true;
+        const matchesStatus = status === 'all' ? true : item.status === status;
+        const matchesMethod = method === 'all' ? true : item.method === method;
+        return matchesSearch && matchesStatus && matchesMethod;
+      });
+
+      state.filtered = filtered;
+      renderTable();
+    }
+
+    function renderTable() {
+      if (!state.report) return;
+      if (!state.filtered.length) {
+        dom.resultsBody.innerHTML = `<tr><td colspan="6" class="empty-state">No endpoints match your filters.</td></tr>`;
+        return;
+      }
+
+      dom.resultsBody.innerHTML = state.filtered
+        .map((item, index) => createRow(item, index))
+        .join('');
+    }
+
+    function createRow(item, index) {
+      const badgeClass = `badge ${item.status}`;
+      const responseBody = formatResponseBody(item.response_body);
+      const scopes = (item.required_scopes || []).join(', ') || '—';
+      const availableScopes = (item.available_scopes || []).join(', ') || '—';
+
+      return `
+        <tr>
+          <td data-label="#">${index + 1}</td>
+          <td data-label="Tool">
+            <strong>${item.tool_slug || '—'}</strong>
+            <div class="path">${item.method || ''}</div>
+          </td>
+          <td data-label="Route">
+            <div class="path">${item.path || '—'}</div>
+          </td>
+          <td data-label="Status">
+            <span class="${badgeClass}">${item.status || '—'}</span>
+          </td>
+          <td data-label="HTTP">${item.http_status_code ?? '—'}</td>
+          <td data-label="Details">
+            <div>${item.response_summary || '—'}</div>
+            <details>
+              <summary>View payload & scopes</summary>
+              <p><strong>Required scopes:</strong> ${scopes}</p>
+              <p><strong>Available scopes:</strong> ${availableScopes}</p>
+              <p><strong>Response body:</strong></p>
+              <pre>${responseBody}</pre>
+            </details>
+          </td>
+        </tr>`;
+    }
+
+    function formatResponseBody(body) {
+      if (body === null || body === undefined || body === '') return 'No response body';
+      if (typeof body === 'string') return sanitize(body);
+      try {
+        return sanitize(JSON.stringify(body, null, 2));
+      } catch (error) {
+        return 'Unable to render response body';
+      }
+    }
+
+    function sanitize(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function toggleError(message) {
+      if (message) {
+        dom.errorBanner.textContent = message;
+        dom.errorBanner.style.display = 'block';
+      } else {
+        dom.errorBanner.style.display = 'none';
+        dom.errorBanner.textContent = '';
+      }
+    }
+
+    async function handleFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        state.report = JSON.parse(text);
+        renderReport();
+      } catch (error) {
+        toggleError('Selected file could not be parsed as JSON.');
+        console.error(error);
+      }
+    }
+
+    dom.searchInput.addEventListener('input', applyFilters);
+    dom.statusFilter.addEventListener('change', applyFilters);
+    dom.methodFilter.addEventListener('change', applyFilters);
+    dom.fileInput.addEventListener('change', handleFileUpload);
+
+    loadEmbeddedReport();
+  </script>
+</body>
+</html>
